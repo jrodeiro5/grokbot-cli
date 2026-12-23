@@ -4,6 +4,8 @@ All notable changes to `grokbot-cli` are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 - `send --image <path>` (and `image` on `grokbot_send`): uploads the file to the Google Drive folder `grokbot-inbox` with gws, for the Bot to fetch with its Drive app; files older than 48 h are deleted on each upload. New optional registry field `drive` (gws config dir).
 - `traffic.jsonl` in the state dir (0600): every tagged message sent or read, once, so the owner can read or forward what the agents said. Untagged messages are never written.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "grokbot-cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Hand work to a Grok Bot routine from coding agents through its official webhook trigger, and read the tagged replies back",
   "author": {
     "name": "jrodeiro5",
