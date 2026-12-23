@@ -1,0 +1,31 @@
+{
+  "name": "grokbot-cli",
+  "version": "0.2.0",
+  "description": "Hand work to a Grok Bot routine from coding agents through its official webhook trigger, and read the tagged replies back",
+  "author": {
+    "name": "jrodeiro5",
+    "url": "https://github.com/jrodeiro5"
+  },
+  "homepage": "https://github.com/jrodeiro5/grokbot-cli",
+  "repository": "https://github.com/jrodeiro5/grokbot-cli",
+  "license": "MIT",
+  "keywords": [
+    "grok",
+    "grok-bot",
+    "webhook",
+    "mcp",
+    "agent-skill"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Grok Bot CLI",
+    "shortDescription": "Grok Bot routine bridge for coding agents",
+    "longDescription": "Start Grok Bot routine runs through the official webhook trigger and read the tagged replies from the app or a GitHub mailbox issue, with secret scanning, cooldowns, daily caps, a kill switch and an optional FastMCP server with Skills over MCP.",
+    "developerName": "jrodeiro5",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ]
+  }
+}

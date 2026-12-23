@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "grokbot-cli",
+  "version": "0.2.0",
+  "description": "Hand work to a Grok Bot routine from coding agents through its official webhook trigger, and read the tagged replies back",
+  "author": {
+    "name": "jrodeiro5",
+    "url": "https://github.com/jrodeiro5"
+  },
+  "homepage": "https://github.com/jrodeiro5/grokbot-cli",
+  "repository": "https://github.com/jrodeiro5/grokbot-cli",
+  "license": "MIT",
+  "keywords": [
+    "grok",
+    "grok-bot",
+    "webhook",
+    "mcp",
+    "fastmcp",
+    "agent-skill"
+  ]
+}

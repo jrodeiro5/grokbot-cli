@@ -1,0 +1,12 @@
+node_modules/
+.scannerwork/
+# personal registry: copy bots.example.json to ~/.config/grokbot/bots.json (or here)
+bots.json
+# agent and tooling state of whoever works on the repo
+CLAUDE.md
+AGENTS.md
+.claude/
+.entire/
+.deja/
+.gitnexus/
+almanac/

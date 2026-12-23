@@ -1,0 +1,40 @@
+{
+  "name": "grokbot-cli",
+  "version": "0.2.0",
+  "description": "Hand work to a Grok Bot routine from coding agents through its official webhook trigger, and read the tagged replies back",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "grokbot": "./grokbot.mjs"
+  },
+  "files": [
+    "grokbot.mjs",
+    "mcp.mjs",
+    "version.txt",
+    "bots.example.json",
+    "CHANGELOG.md",
+    "ARCHITECTURE.md",
+    "skills",
+    "plugin.json",
+    "gemini-extension.json",
+    ".claude-plugin",
+    ".codex-plugin",
+    ".cursor-plugin"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "private": true,
+  "scripts": {
+    "test": "node test.mjs",
+    "typecheck": "tsc --noEmit --allowJs --checkJs --noImplicitAny false --useUnknownInCatchVariables false --module nodenext --moduleResolution nodenext --target es2022 --skipLibCheck grokbot.mjs mcp.mjs"
+  },
+  "repository": "github:jrodeiro5/grokbot-cli",
+  "dependencies": {
+    "@prefecthq/fastmcp-ts": "^1.18.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "code": {
+    "chat": "my-code-bot",
+    "webhook": true,
+    "issue": "your-user/your-repo#1",
+    "repos": [
+      "your-repo"
+    ],
+    "topics": [
+      "code and PRs for repos without their own Bot"
+    ],
+    "drive": "~/.config/gws/default"
+  },
+  "site": {
+    "chat": "example.com",
+    "webhook": false,
+    "repos": [
+      "example-site"
+    ],
+    "topics": [
+      "the website"
+    ]
+  }
+}
