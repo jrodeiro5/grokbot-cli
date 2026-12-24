@@ -53,12 +53,13 @@ export const isWebhookUrl = (u) => URL.canParse(u) && new URL(u).origin === WEBH
 export const envName = (bot, field) => `GROKBOT_${bot.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_${field.toUpperCase()}`;
 
 // "#reddit-7 Encaja bien" -> "reddit-7"
-export const tagOf = (text) => /^#([\w.-]+)/.exec((text || '').trim())?.[1]?.replace(/[.-]+$/, '') ?? null;
+export const tagOf = (text) => /^#([\w.-]+)/.exec((text || '').trim())?.[1]?.replace(/(?<![.-])[.-]+$/, '') ?? null;
 const tagRe = (tag) => tag == null ? /^#[\w-]/ : new RegExp('^#' + bare(tag).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])');
 
 // A reply is a message whose first text starts with #tag (any tag when tag is null), up to the chat's time stamp ("2:46 PM").
 // ponytail: tied to Grok Bot.app's AX layout; if a release changes it, the issue mailbox still works.
 // Only the chat pane counts: it starts at the chat's heading; the sidebar above it shows previews of every Bot.
+const TEXT = 'AXStaticText = "';
 export function repliesFromTree(md, tag, chat) {
   const re = tagRe(tag), /** @type {string[][]} */ out = [];
   const lines = md.split('\n');
@@ -67,8 +68,9 @@ export function repliesFromTree(md, tag, chat) {
   let cur = null;
   for (const l of start < 0 ? [] : lines.slice(start + 1)) {
     if (l.includes('AXTextArea')) break;
-    const v = l.match(/AXStaticText = "(.*)"$/)?.[1];
-    if (v === undefined) continue;
+    const at = l.indexOf(TEXT);
+    if (at < 0 || !l.endsWith('"') || l.length <= at + TEXT.length) continue;
+    const v = l.slice(at + TEXT.length, -1);
     if (!cur && re.test(v)) { cur = [v]; out.push(cur); }
     else if (/^\d{1,2}:\d{2}\s?[AP]M$/.test(v)) cur = null;
     else if (cur) cur.push(v);
@@ -110,7 +112,7 @@ export function resolveBot(bots, { bot, repo }) {
 // Bot chats in the app's sidebar: a button "(name[, status])" whose first child text is that name.
 export const sidebarChats = (md) => {
   const l = md.split('\n'), /** @type {string[]} */ out = [];
-  l.forEach((x, i) => { const n = x.match(/AXButton \(([^,)]+)(, [^)]*)?\)/)?.[1]; if (n && l[i + 1]?.includes(`AXStaticText = "${n}"`)) out.push(n); });
+  l.forEach((x, i) => { const n = x.match(/^[^(]*AXButton \(([^,)]+)(, [^)]*)?\)/)?.[1]; if (n && l[i + 1]?.includes(`AXStaticText = "${n}"`)) out.push(n); });
   return [...new Set(out)];
 };
 
