@@ -4,6 +4,8 @@ All notable changes to `grokbot-cli` are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-24
+
 ### Security
 - Tag, app tree and sidebar parsing no longer backtracks polynomially on crafted text (CodeQL `js/polynomial-redos`).
 

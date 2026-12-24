@@ -1,6 +1,6 @@
 {
   "name": "grokbot-cli",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Hand work to a Grok Bot routine from coding agents through its official webhook trigger, and read the tagged replies back",
   "license": "MIT",
   "type": "module",
