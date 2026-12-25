@@ -239,6 +239,9 @@ const cua = (tool, args) => { if (!cuaSession) { cuaCall('start_session', {}); c
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const appWindow = () => cua('list_windows', {}).windows.find((w) => w.app_name === 'Grok Bot' && w.title === 'Grok Bot');
 
+// macOS gives an empty tree while the window is hidden or closed.
+const UNREADABLE = 'Grok Bot window not readable: bring it on screen and retry';
+
 // Clicks the chat's sidebar row until its heading shows: right after another click the row or the chat may not be there yet.
 export async function openChat(chat, read, click, pause = sleep) {
   let s = read();
@@ -255,7 +258,7 @@ export async function openChat(chat, read, click, pause = sleep) {
 async function appReplies(bot, tag) {
   const win = appWindow();
   if (!win) return [];
-  const read = () => cua('get_window_state', { pid: win.pid, window_id: win.window_id, max_elements: 800 });
+  const read = () => cua('get_window_state', { pid: win.pid, window_id: win.window_id, max_elements: 800, include_screenshot: false });
   const click = (s, row) => cua('click', { pid: win.pid, element_token: `${s.snapshot_id}:${row}` });
   let s = await openChat(bot.chat, read, click);
   let found = repliesFromTree(s.tree_markdown, tag, bot.chat);
@@ -271,6 +274,7 @@ async function appReplies(bot, tag) {
       found = repliesFromTree(s.tree_markdown, tag, bot.chat);
     }
   }
+  if (!s.tree_markdown) die(UNREADABLE);
   if (!s.tree_markdown.includes(`AXHeading (${bot.chat})`)) console.error(`grokbot: could not open the chat ${bot.chat}`);
   return appMessages(found, bot.chat);
 }
@@ -340,7 +344,9 @@ async function cmdBots() {
   if (!hasCmd('cua-driver')) return rows + '\n(cua-driver not installed: drift against the app not checked)';
   const win = appWindow();
   if (!win) return rows + '\n(Grok Bot.app not running: drift not checked)';
-  const app = sidebarChats(cua('get_window_state', { pid: win.pid, window_id: win.window_id, max_elements: 600 }).tree_markdown);
+  const tree = cua('get_window_state', { pid: win.pid, window_id: win.window_id, max_elements: 600, include_screenshot: false }).tree_markdown;
+  if (!tree) die(`${rows}\n(${UNREADABLE}; drift not checked)`);
+  const app = sidebarChats(tree);
   const known = Object.values(bots).map((b) => b.chat);
   const drift = [...app.filter((c) => !known.includes(c)).map((c) => `in the app, not in bots.json: ${c}`), ...known.filter((c) => !app.includes(c)).map((c) => `in bots.json, not in the app: ${c}`)];
   if (drift.length) die(`${rows}\n${drift.join('\n')}`, 5);

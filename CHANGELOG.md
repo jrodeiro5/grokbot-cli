@@ -4,6 +4,12 @@ All notable changes to `grokbot-cli` are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- App reads skip the screenshot: only the accessibility tree is used.
+
+### Fixed
+- An unreadable app window (hidden or closed) is reported as such, not as every bot missing or an empty read.
+
 ## [0.3.1] - 2026-12-24
 
 ### Security
