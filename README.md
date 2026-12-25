@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+    <img src="assets/logo-light.png" alt="Grok Bot CLI" height="110">
+  </picture>
+</p>
+
 # grokbot-cli
 
 Hand work to a [Grok Bot](https://docs.grok.com/grok-bot/overview.md) routine from coding agents (Claude Code, Codex, Cursor, Gemini CLI, Hermes…), and read the Bot's replies back.
