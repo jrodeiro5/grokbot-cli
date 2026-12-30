@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATE_DIR = process.env.GROKBOT_STATE_DIR || path.join(os.homedir(), '.local/state/grokbot-cli');
 const COOLDOWN_MS = 20_000;
-const DAILY_CAP = 30; // ours, to protect the weekly pool; Grok allows 200 runs/h per routine
+const DAILY_CAP = 15; // ours, to protect the weekly pool; Grok allows 200 runs/h per routine
 const WEBHOOK_ORIGIN = 'https://api2.cursor.sh';
 const FETCH_TIMEOUT_MS = 30_000;
 const ROUTE_TTL_MS = 86_400_000; // a route only lives a day after the send that opened it

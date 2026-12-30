@@ -13,7 +13,7 @@ assert.ok(findSecret('contraseña: hunter2hunter2'));
 assert.equal(findSecret('fix instinct-cli#3: readMsgs truncates long messages'), null);
 assert.match(rateError([1000], 5000), /cooldown/);
 assert.equal(rateError([1000], 30_000), null);
-assert.match(rateError(Array.from({ length: 30 }, (_, i) => i * 60_000), 31 * 60_000), /daily cap/);
+assert.match(rateError(Array.from({ length: 15 }, (_, i) => i * 60_000), 16 * 60_000), /daily cap/);
 assert.equal(isWebhookUrl('https://api2.cursor.sh/hooks/abc'), true);
 assert.equal(isWebhookUrl('http://api2.cursor.sh/hooks/abc'), false);
 assert.equal(isWebhookUrl('https://api2.cursor.sh.evil.example/'), false);
