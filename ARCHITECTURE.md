@@ -26,7 +26,7 @@ The registry is read from `GROKBOT_BOTS`, `~/.config/grokbot/bots.json` or `bots
 
 ## serve
 
-`grokbot serve` (launchd) polls every mailbox issue each minute, and the app only for Bots someone sent to in the last day. The first pass marks what is already there as seen. A new `#tag` reply that no `wait` is holding goes to the Orca terminal recorded by `send` (`ORCA_TERMINAL_HANDLE` or `--reply-to`) for 24 h, and only while the session that sent it is alive; otherwise a macOS notification. Everything is appended to `inbox.jsonl` (0600). serve exits when `grokbot.mjs` changes so launchd reloads it.
+`grokbot serve` (launchd) checks mailbox issues each minute. It looks for unanswered tags in the app, then in one temporary Grok Web tab for the remaining bots. After ten minutes, checks for older tags slow to every fifteen minutes and stop after a day. Web reads require a matching bot URL, heading and assistant author. A new reply that no `wait` is holding goes to the originating Orca terminal only while the bot, tag, route and session match; otherwise a macOS notification. Deliveries go to `inbox.jsonl` (0600).
 
 ## Traffic log
 

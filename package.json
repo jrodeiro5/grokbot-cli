@@ -9,6 +9,7 @@
   },
   "files": [
     "grokbot.mjs",
+    "web.mjs",
     "mcp.mjs",
     "version.txt",
     "bots.example.json",

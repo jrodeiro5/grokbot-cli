@@ -10,6 +10,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { webRead, webQuota } from './web.mjs';
 
 const STATE_DIR = process.env.GROKBOT_STATE_DIR || path.join(os.homedir(), '.local/state/grokbot-cli');
 const COOLDOWN_MS = 20_000;
@@ -275,7 +276,7 @@ async function appReplies(bot, tag) {
     }
   }
   if (!s.tree_markdown) die(UNREADABLE);
-  if (!s.tree_markdown.includes(`AXHeading (${bot.chat})`)) console.error(`grokbot: could not open the chat ${bot.chat}`);
+  if (!s.tree_markdown.includes(`AXHeading (${bot.chat})`)) die('Bot chat unavailable');
   return appMessages(found, bot.chat);
 }
 
@@ -295,6 +296,36 @@ function issueReplies(bot, tag) {
   return issueMessages(pages.flat(), tag);
 }
 
+function webReplies(chat, tags) {
+  return chat.messages.filter(m => tags.includes(tagOf(m.text)) && !findSecret(m.text))
+    .map(m => ({ id: appId(chat.chat, m.text), source: 'web', text: m.text }));
+}
+
+// A fresh tag belongs to one Bot. Never count an earlier reply or an echo from another chat.
+function outstanding() {
+  const pending = new Map();
+  if (!fs.existsSync(trafficFile)) return [];
+  for (const line of fs.readFileSync(trafficFile, 'utf8').split('\n')) {
+    if (!line) continue;
+    const { bot, tag, dir, at } = JSON.parse(line);
+    const age = Date.now() - Date.parse(at);
+    if (!tag || age >= ROUTE_TTL_MS) continue;
+    const key = JSON.stringify([bot, tag]);
+    if (dir === 'out') pending.set(key, { bot, tag, age });
+    if (dir === 'in') pending.delete(key);
+  }
+  return [...pending.values()];
+}
+
+async function cmdAudit() {
+  const bots = Object.values(loadBots()).filter(b => b.webhook);
+  const pending = outstanding();
+  const reports = webRead(['Grok Bot', ...bots.map(b => b.chat)], pending.map(p => p.tag), true);
+  return JSON.stringify({ reports: reports.map(({ chat, last, routines }) => ({ chat, last, routines })),
+    overdue: pending.filter(p => p.age >= 1800000 && !reports.some(r => r.chat === loadBots()[p.bot]?.chat
+      && r.messages.some(m => m.tag === p.tag && m.at >= Date.now() - p.age - 60000))).map(p => p.bot) });
+}
+
 // Both sources unless --source picks one. A source that is unavailable is skipped with a note,
 // unless it was asked for by name: then its error is the answer.
 async function replies(o) {
@@ -304,13 +335,18 @@ async function replies(o) {
   if (r0.err) die(r0.err);
   if (!pick(o.tag)) die('--tag is required');
   const bot = bots[r0.key], src = pick(o.source), notes = [];
-  if (src && !['app', 'issue'].includes(src)) die('--source must be app or issue');
+  if (src && !['app', 'web', 'issue'].includes(src)) die('--source must be app, web or issue');
   const found = [];
   const tryIt = async (name, fn) => {
+    if (src && src !== name) return;
     try { found.push(...await fn()); } catch (e) { if (src === name) throw e; notes.push(`${name}: ${e.message.split('\n')[0]}`); }
   };
-  if (src !== 'issue') await tryIt('app', () => hasCmd('cua-driver') ? appReplies(bot, o.tag) : die('cua-driver not installed'));
-  if (src !== 'app') await tryIt('issue', async () => issueReplies(bot, o.tag));
+  await tryIt('app', () => appReplies(bot, o.tag));
+  await tryIt('issue', () => issueReplies(bot, o.tag));
+  if (!found.length) {
+    const tags = [bare(o.tag)];
+    await tryIt('web', () => webReplies(webRead([bot.chat], tags)[0], tags));
+  }
   found.forEach((m) => traffic({ dir: 'in', bot: r0.key, tag: tagOf(m.text), id: m.id, text: m.text }));
   return { key: r0.key, found, notes };
 }
@@ -335,18 +371,26 @@ async function cmdWait(o) {
   } finally { if (tag) fs.rmSync(path.join(waitDir, tag), { force: true }); }
 }
 
+function sidebarNames() {
+  try {
+    const win = hasCmd('cua-driver') && appWindow();
+    if (win) {
+      const state = cua('get_window_state', { pid: win.pid, window_id: win.window_id, max_elements: 600, include_screenshot: false });
+      const names = sidebarChats(state.tree_markdown || '');
+      if (names.length) return names;
+    }
+  } catch { console.error('grokbot: native sidebar unavailable'); }
+  return hasCmd('ai-chrome') ? webRead([]) : [];
+}
+
 // Registry vs the app: a Bot in the sidebar that bots.json lacks (or the reverse) is how agents end up talking to the wrong one.
 async function cmdBots() {
   const bots = loadBots();
   const rows = Object.entries(bots).map(([k, b]) => `${k.padEnd(14)} ${b.chat.padEnd(22)} ${b.webhook ? 'webhook' : '-      '}  ${(b.repos || []).join(', ')}`).join('\n');
   const bad = registryErrors(bots);
   if (bad.length) die(`${rows}\n${bad.join('\n')}`, 5);
-  if (!hasCmd('cua-driver')) return rows + '\n(cua-driver not installed: drift against the app not checked)';
-  const win = appWindow();
-  if (!win) return rows + '\n(Grok Bot.app not running: drift not checked)';
-  const tree = cua('get_window_state', { pid: win.pid, window_id: win.window_id, max_elements: 600, include_screenshot: false }).tree_markdown;
-  if (!tree) die(`${rows}\n(${UNREADABLE}; drift not checked)`);
-  const app = sidebarChats(tree);
+  const app = sidebarNames();
+  if (!app.length) return rows + '\n(chat list unavailable: drift not checked)';
   const known = Object.values(bots).map((b) => b.chat);
   const drift = [...app.filter((c) => !known.includes(c)).map((c) => `in the app, not in bots.json: ${c}`), ...known.filter((c) => !app.includes(c)).map((c) => `in bots.json, not in the app: ${c}`)];
   if (drift.length) die(`${rows}\n${drift.join('\n')}`, 5);
@@ -470,7 +514,7 @@ function deliver(m) {
   const tag = tagOf(m.text);
   traffic({ dir: 'in', bot: m.bot, tag, id: m.id, text: m.text });
   const route = tag ? routes.load()[tag] : undefined;
-  let to = route && Date.now() - route.at < ROUTE_TTL_MS ? route.to : undefined;
+  let to = route?.bot === m.bot && Date.now() - route.at < ROUTE_TTL_MS ? route.to : undefined;
   // The tab outlives the session that asked: never hand a reply to whatever runs there now.
   if (to && route.sid && !sessionAlive(route.sid) && !(route.pid && procAlive(route.pid, route.procStart))) to = undefined;
   const done = (e) => e && console.error(`grokbot: could not deliver ${m.id}: ${e.message}`);
@@ -483,17 +527,47 @@ function deliver(m) {
   else notify();
 }
 
-export async function watchOnce({ log = console.error } = {}) {
-  const bots = loadBots();
-  const live = Object.values(routes.load()).filter((r) => Date.now() - r.at < ROUTE_TTL_MS).map((r) => r.bot);
+async function collectReplies(bots, pending, log) {
+  const fallback = new Map();
   const msgs = [];
+  let native = hasCmd('cua-driver');
   for (const [key, bot] of Object.entries(bots)) {
     try { msgs.push(...issueReplies(bot, null).map((m) => ({ ...m, bot: key }))); } catch (e) { log(`grokbot: ${key} issue: ${e.message.split('\n')[0]}`); }
-    // The app is only read for Bots someone asked in the last day: each read opens that chat.
-    if (live.includes(key) && hasCmd('cua-driver')) try { msgs.push(...(await appReplies(bot, null)).map((m) => ({ ...m, bot: key }))); } catch (e) { log(`grokbot: ${key} app: ${e.message.split('\n')[0]}`); }
+    const tags = pending.filter(p => p.bot === key).map(p => p.tag);
+    if (!tags.length) continue;
+    const missing = () => tags.filter(t => !msgs.some(m => m.bot === key && tagOf(m.text) === t));
+    if (missing().length && native) try {
+      msgs.push(...(await appReplies(bot, null)).filter(m => tags.includes(tagOf(m.text))).map(m => ({ ...m, bot: key })));
+    } catch { native = false; log(`grokbot: ${key} app unavailable`); }
+    if (missing().length) fallback.set(bot.chat, { key, tags: missing() });
   }
+  if (fallback.size && hasCmd('ai-chrome')) collectWeb(fallback, msgs, log);
+  return msgs;
+}
+
+function collectWeb(fallback, msgs, log) {
+  try {
+    const chats = webRead([...fallback.keys()], [...fallback.values()].flatMap(r => r.tags));
+    for (const chat of chats) {
+      const { key, tags } = fallback.get(chat.chat);
+      msgs.push(...webReplies(chat, tags).map(m => ({ ...m, bot: key })));
+    }
+  } catch { log('grokbot: web unavailable'); }
+}
+
+let nextSlowRead = 0;
+function dueRequests(now) {
+  const pending = outstanding().filter(p => p.age < 600000 || now >= nextSlowRead);
+  if (pending.some(p => p.age >= 600000)) nextSlowRead = now + 900000;
+  return pending;
+}
+
+export async function watchOnce({ log = console.error } = {}) {
+  const pending = dueRequests(Date.now());
+  const msgs = await collectReplies(loadBots(), pending, log);
   const prev = seenIds.load();
-  const seen = new Set(prev ?? msgs.map((m) => m.id)); // first pass: what is already there is not forwarded
+  // On first launch baseline historical mailbox messages, not replies to outstanding requests.
+  const seen = new Set(prev ?? msgs.filter(m => !pending.some(p => p.bot === m.bot && p.tag === tagOf(m.text))).map(m => m.id));
   const waiting = waitingTags();
   for (const m of msgs) {
     if (seen.has(m.id)) continue;
@@ -518,8 +592,10 @@ async function cmdServe() {
 
 const HELP = `usage:
   grokbot send --as <agent> [--tag <tag>] (--bot <name> | --repo <repo>) (<text> | --file <f> | -) [--image <path>]   start one run; --image goes via the bot's Google Drive (drive in bots.json)
-  grokbot read (--bot <name> | --repo <repo>) --tag <tag> [--source app|issue] [-n 10]               the Bot's #tag replies (JSON)
-  grokbot wait (--bot <name> | --repo <repo>) --tag <tag> [--source app|issue] [--timeout 600]       wait for the first #tag reply
+  grokbot read (--bot <name> | --repo <repo>) --tag <tag> [--source app|web|issue] [-n 10]          the Bot's #tag replies (JSON)
+  grokbot wait (--bot <name> | --repo <repo>) --tag <tag> [--source app|web|issue] [--timeout 600]   wait for the first #tag reply
+  grokbot audit                        web routine switches, recent activity and overdue bots (JSON)
+  grokbot quota                            weekly usage and UTC reset dates by workspace (JSON)
   grokbot inbox [-n 10]                    replies serve forwarded with nobody waiting
   grokbot bots                             registry (bots.json) and its drift against the app's sidebar
   grokbot status                           config, sources, pause and rate-limit health
@@ -533,7 +609,7 @@ exit: 0 ok, 1 error, 2 secret detected (not sent), 3 timeout, 4 rate limit, 5 re
 // Same contract as instinct-cli: {code, out, err}; the MCP server goes through here too.
 export async function execCli(argv) {
   const o = parseArgs(argv);
-  const cmds = { send: cmdSend, read: cmdRead, wait: cmdWait, inbox: cmdInbox, status: cmdStatus, bots: cmdBots, pause: () => cmdPause(true), unpause: () => cmdPause(false) };
+  const cmds = { send: cmdSend, read: cmdRead, wait: cmdWait, inbox: cmdInbox, status: cmdStatus, audit: cmdAudit, quota: () => JSON.stringify(webQuota()), bots: cmdBots, pause: () => cmdPause(true), unpause: () => cmdPause(false) };
   const cmd = cmds[o._[0]];
   if (!cmd) return { code: o._[0] ? 1 : 0, out: HELP };
   try { return { code: 0, out: await cmd(o) }; } catch (e) { return { code: e.code ?? 1, err: e.message }; }

@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { parseQuota } from './web.mjs';
 import { findSecret, header, rateError, isWebhookUrl, payload, repliesFromTree, appMessages, issueMessages, resolveBot, sidebarChats, registryErrors, envName, tagOf, configPath, parseArgs, sessionId, execCli, imageNote, DRIVE_FOLDER, openChat, previewHasTag, traffic } from './grokbot.mjs';
+
+const personal = 'Weekly included usage\nUpgrade\n13%\nused\nx\nAPI 13%\nResets Jan 2, 2027 (UTC)';
+const akv = 'Weekly included usage\n100%\nused\nx\nGrok Bot 69%\nGrok Build 31%\nResets Dec 31, 2026 (UTC)';
+assert.deepEqual(parseQuota(`Other usage\n80%\nused\n${personal}\nBilling`), {
+  used_pct: 13, reset_date: '2027-01-02', products: { API: 13 },
+});
+assert.deepEqual(parseQuota(akv), {
+  used_pct: 100, reset_date: '2026-12-31', products: { 'Grok Bot': 69, 'Grok Build': 31 },
+});
+assert.deepEqual(parseQuota('Weekly included usage\n0%\nused\nResets Feb 29, 2028 (UTC)'), {
+  used_pct: 0, reset_date: '2028-02-29', products: {},
+});
+for (const invalid of [
+  `${akv}\n${personal}`, akv.replace('100%', '101%'), akv.replace('31%', '-1%'),
+  personal.replace('Jan 2', 'Feb 29'), personal.replace('(UTC)', '(EST)'),
+  personal.replace('API', 'private@example.test'), personal.replace('13%\nused', ''),
+  personal.replace('API 13%', 'API 13%\nAPI 14%'), personal.split('Resets')[0],
+]) assert.equal(parseQuota(invalid), null);
 
 assert.equal(header('claude', '1295'), '[claude #1295]');
 assert.equal(header('hermes'), '[hermes]');
